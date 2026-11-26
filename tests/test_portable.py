@@ -112,6 +112,22 @@ class TestOwnerMode(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertEqual(proc.stdout, "")
 
+    def test_dash_l_follows_a_symlink_and_without_it_the_link_answers(self):
+        # keyfile.sh judges a symlinked config dir by where it leads, and
+        # still checks who owns the link itself.
+        with tempfile.TemporaryDirectory() as d:
+            target = os.path.join(d, "real")
+            os.mkdir(target)
+            os.chmod(target, 0o700)
+            link = os.path.join(d, "link")
+            os.symlink(target, link)
+            followed = run('airlock_owner_mode -L "%s"' % link)
+            own = run('airlock_owner_mode "%s"' % link)
+        self.assertEqual(followed.stdout.strip(), "%d 700" % os.getuid())
+        # A link's own mode is 777 on Linux and 755 on macOS, never 700.
+        self.assertTrue(own.stdout.startswith("%d " % os.getuid()), own.stdout)
+        self.assertNotEqual(own.stdout.strip(), followed.stdout.strip())
+
 
 @posix_only("portable.sh is a bash helper")
 class TestTimeout(unittest.TestCase):
